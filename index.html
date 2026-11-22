@@ -314,6 +314,7 @@
         }
 
         .headshot-toggle,
+        .bio-toggle,
         .fun-toggle {
             margin: 0;
             padding: 0;
@@ -325,8 +326,14 @@
         }
 
         .headshot-toggle:hover,
+        .bio-toggle:hover,
         .fun-toggle:hover {
             text-decoration: underline;
+        }
+
+        /* each random line on its own row */
+        .line {
+            display: block;
         }
 
         /* invisible, but still there to click */
@@ -349,13 +356,15 @@
         .drawer-toggle,
         .text-toggle,
         .headshot-toggle,
+        .bio-toggle,
         .fun-toggle {
             cursor: var(--cursor-plus);
         }
 
         .drawer-toggle[aria-expanded="true"],
         .text-toggle[aria-pressed="true"],
-        .headshot-toggle[aria-pressed="true"] {
+        .headshot-toggle[aria-pressed="true"],
+        .bio-toggle[aria-pressed="true"] {
             cursor: var(--cursor-minus);
         }
 
@@ -385,6 +394,7 @@
         html.headshot-on body > p a,
         html.headshot-on .drawer-toggle,
         html.headshot-on .headshot-toggle,
+        html.headshot-on .bio-toggle,
         html.headshot-on .fun-toggle {
             color: white;
         }
@@ -623,6 +633,8 @@
 
     <!-- bio -->
     <p>
+        <span class="lines"></span>
+        <span class="about" hidden>
         graphic designer at atonemo in stockholm, previously designer at bielke&yang in oslo,
         design intern at snøhetta in oslo, design intern at research and development in stockholm,
         freelance designer anywhere every now and then and also graduate of beckmans college of
@@ -630,12 +642,49 @@
         <a href="mailto:adaari@icloud.com">adaari@icloud.com</a>
         <a href="https://instagram.com/adamglupsk" target="_blank" rel="noopener noreferrer">@adamglupsk</a>
         <a href="https://instagram.com/babyglupsk" target="_blank" rel="noopener noreferrer">@babyglupsk</a>
+        </span>
     </p>
 
-    <button class="drawer-toggle" aria-expanded="false" aria-controls="drawer">open</button>
+    <!-- landing text: a few random lines from this list, a new set on every load -->
+    <script>
+        (() => {
+            const LINES = [
+                'The only way out is through',
+                "I've talked about money because I need it",
+                "I've talked about horses running wild",
+                'Too many birds in one tree',
+                'Kan kalla mig för idiot',
+                'En enkel melodi: om vartannat moll och dur',
+                "Oh well play the cards that i'm given",
+                "I'm taking time away to dream",
+                "This weird quirk i've tried to suppress or hide is a talent that could help me meet the wizard",
+                'All i know is how it makes me feel',
+                'Mississippi kan vänta',
+                'I guess I just must be a daredevil',
+                "I don't feel anything until I smash it up",
+                "Now I'm sure, now I'm sure, believe and now I'm sure",
+                'But the more I do the crazier I turn into',
+            ];
+            const COUNT = 1;
+            window.LANDING_LINES = LINES; // the fun script swaps between them
+
+            const picked = LINES.slice().sort(() => Math.random() - 0.5).slice(0, COUNT);
+            const box = document.querySelector('body > p .lines');
+
+            picked.forEach(text => {
+                const line = document.createElement('span');
+                line.className = 'line';
+                line.textContent = text.toLowerCase();
+                box.appendChild(line);
+            });
+        })();
+    </script>
+
+    <button class="drawer-toggle" aria-expanded="false" aria-controls="drawer">work</button>
     <button class="text-toggle" hidden>text</button>
     <div class="corner">
         <button class="headshot-toggle" aria-pressed="false" hidden>face</button>
+        <button class="bio-toggle" aria-pressed="false">bio</button>
         <button class="fun-toggle">fun</button>
     </div>
 
@@ -851,7 +900,7 @@
                 drawer.classList.toggle('open', open);
                 document.documentElement.classList.toggle('drawer-open', open);
                 toggle.setAttribute('aria-expanded', open);
-                toggle.textContent = open ? 'close' : 'open';
+                toggle.textContent = open ? 'no work' : 'work';
             };
 
             // the lightbox picture grows out of (and shrinks back into) the small one
@@ -1117,6 +1166,26 @@
     </script>
 
 
+    <!-- bio button: swaps the random lines for the full bio, and back -->
+    <script>
+        (() => {
+            const button = document.querySelector('.bio-toggle');
+            const lines = document.querySelector('body > p .lines');
+            const about = document.querySelector('body > p .about');
+            let on = false;
+
+            button.addEventListener('click', () => {
+                on = !on;
+                lines.hidden = on;
+                about.hidden = !on;
+                button.setAttribute('aria-pressed', on);
+                button.textContent = on ? 'no bio' : 'bio';
+                window.dispatchEvent(new Event('refit'));
+            });
+        })();
+    </script>
+
+
     <!-- shrink the bio until it ends above the open button -->
     <script>
         (() => {
@@ -1124,6 +1193,7 @@
             const toggle = document.querySelector('.drawer-toggle');
             const textToggle = document.querySelector('.text-toggle');
             const headshotToggle = document.querySelector('.headshot-toggle');
+            const bioToggle = document.querySelector('.bio-toggle');
             const corner = document.querySelector('.corner');
             const phone = window.matchMedia('(max-width: 768px)');
 
@@ -1144,6 +1214,7 @@
                 toggle.style.fontSize = size;
                 textToggle.style.fontSize = size;
                 headshotToggle.style.fontSize = size;
+                bioToggle.style.fontSize = size;
                 corner.style.fontSize = size;
             };
 
@@ -1194,18 +1265,17 @@
 
             // wrap every letter in a span and every word in a nowrap span (links stay intact),
             // so mirrored letters can never make a word break apart
-            const walker = document.createTreeWalker(bio, NodeFilter.SHOW_TEXT);
-            const nodes = [];
-            while (walker.nextNode()) nodes.push(walker.currentNode);
-
-            nodes.forEach(node => {
+            // builds the words and letters for a string; mirror[i] = true mirrors the i:th character
+            const build = (str, mirror) => {
                 const frag = document.createDocumentFragment();
+                let pos = 0;
 
-                node.textContent.split(/(\s+)/).forEach(part => {
+                str.split(/(\s+)/).forEach(part => {
                     if (!part) return;
 
                     if (/^\s+$/.test(part)) {
                         frag.appendChild(document.createTextNode(part));
+                        pos += [...part].length;
                         return;
                     }
 
@@ -1215,16 +1285,24 @@
                     for (const ch of part) {
                         const span = document.createElement('span');
                         span.textContent = ch;
+                        if (mirror && mirror[pos]) flip(span);
+                        pos++;
                         word.appendChild(span);
                     }
 
                     frag.appendChild(word);
                 });
 
-                node.replaceWith(frag);
-            });
+                return frag;
+            };
 
-            const chars = [...bio.querySelectorAll('.word > span')];
+            const walker = document.createTreeWalker(bio, NodeFilter.SHOW_TEXT);
+            const nodes = [];
+            while (walker.nextNode()) nodes.push(walker.currentNode);
+
+            nodes.forEach(node => node.replaceWith(build(node.textContent)));
+
+            let chars = [...bio.querySelectorAll('.word > span')];
 
 
             // ---------- mirrored letters, more and more over time ----------
@@ -1245,7 +1323,7 @@
             chars.filter(span => FIRST.test(span.textContent)).forEach(flip);
             window.dispatchEvent(new Event('refit'));
 
-            const pool = chars.filter(span => /\p{L}/u.test(span.textContent) && !flipped.has(span));
+            let pool = chars.filter(span => /\p{L}/u.test(span.textContent) && !flipped.has(span));
 
             const spread = setInterval(() => {
                 if (!pool.length) {
@@ -1306,6 +1384,64 @@
 
             // every click rolls the sizes again (a reload brings back normal text)
             button.addEventListener('click', resize);
+
+
+            // ---------- the landing line: every 5 s the next one takes over ----------
+
+            const lineEl = bio.querySelector('.lines .line');
+            const lineBox = bio.querySelector('.lines');
+            const ALL = (window.LANDING_LINES || []).map(t => t.toLowerCase());
+            const SWAP_EVERY = 5000; // ms a line stays
+            const isLetter = c => /\p{L}/u.test(c);
+
+            if (lineEl && ALL.length > 1) {
+                let current = lineEl.textContent;
+
+                // which characters of the shown line are mirrored right now
+                const readMirror = () => {
+                    const out = [];
+                    lineEl.childNodes.forEach(n => {
+                        if (n.nodeType === 3) [...n.textContent].forEach(() => out.push(false));
+                        else n.querySelectorAll(':scope > span').forEach(sp => out.push(flipped.has(sp)));
+                    });
+                    return out;
+                };
+
+                const show = (str, mirror) => {
+                    lineEl.textContent = '';
+                    lineEl.appendChild(build(str, mirror));
+                    chars = [...bio.querySelectorAll('.word > span')];
+                    pool = chars.filter(span => isLetter(span.textContent) && !flipped.has(span));
+                };
+
+                const schedule = () => setTimeout(swap, SWAP_EVERY);
+
+                function swap() {
+                    if (document.hidden || lineBox.hidden) return schedule();
+
+                    const oldChars = [...current];
+                    const oldM = readMirror();
+
+                    let target;
+                    do target = ALL[Math.floor(Math.random() * ALL.length)];
+                    while (target === current);
+                    const newChars = [...target];
+
+                    // the new line is mirrored as much as the old one was by now
+                    const letters = oldChars.filter(isLetter).length;
+                    const mirrored = oldChars.filter((c, i) => isLetter(c) && oldM[i]).length;
+                    const share = letters ? mirrored / letters : 0;
+                    const newM = newChars.map(c => isLetter(c) && (FIRST.test(c) || Math.random() < share));
+
+                    show(target, newM);
+                    current = target;
+                    if (document.documentElement.classList.contains('fun-sizes')) resize();
+                    else window.dispatchEvent(new Event('refit'));
+                    schedule();
+                }
+
+                schedule();
+            }
         })();
     </script>
 
