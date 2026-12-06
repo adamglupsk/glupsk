@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Konkurs</title>
+    <link rel="icon" type="image/x-icon" href="../favime.jpg">
+
+    <!-- samma färgpar som huvudindexet; slumpas vid varje laddning, aldrig samma två gånger i rad -->
+    <script>
+        (() => {
+            const LOOKS = [1, 2, 3, 4, 5, 7];
+            let last = null;
+            try { last = JSON.parse(localStorage.getItem('mansLookLast')); } catch (e) {}
+            let look;
+            do { look = LOOKS[Math.floor(Math.random() * LOOKS.length)]; } while (LOOKS.length > 1 && look === last);
+            try { localStorage.setItem('mansLookLast', JSON.stringify(look)); } catch (e) {}
+            document.documentElement.dataset.look = look;
+        })();
+    </script>
+
+    <style>
+        /* ---------- färger (från ../index.html) ---------- */
+
+        :root,
+        html[data-look="1"] { --bg: #1a1aff; --fg: #ffee00; } /* gult på elblått */
+        html[data-look="2"] { --bg: #00d93a; --fg: #ff00c8; } /* magenta på grönt */
+        html[data-look="3"] { --bg: #ff6a00; --fg: #969696; } /* grått på orange */
+        html[data-look="4"] { --bg: #b100ff; --fg: #00f0ff; } /* cyan på lila */
+        html[data-look="7"] { --bg: #ff0000; --fg: #707070; } /* grått på rött */
+        html[data-look="5"] { --bg: #b5b5b5; --fg: #92501f; } /* brunt på grått */
+
+        /* ---------- bas ---------- */
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            background: var(--bg);
+            color: var(--fg);
+        }
+
+        body {
+            position: relative;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ---------- titlar ---------- */
+
+        main {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* en låt per skärm: 100vw × 100vh, texten mitt i skärmen när låten fyller viewporten */
+        h1 {
+            width: 100vw;
+            height: 100vh;
+            height: 100svh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 4vw;
+            text-align: center;
+            font-weight: normal;
+            font-size: 11vw;
+            line-height: 0.9;
+            letter-spacing: -0.03em;
+        }
+
+        .futura    { font-family: "Futura", "Futura PT", "Century Gothic", sans-serif; font-weight: 500; }
+        .helvetica { font-family: "Helvetica Neue", "Helvetica", Arial, sans-serif; font-weight: 500; }
+        .times     { font-family: "Times New Roman", "Times", serif; }
+
+        /* ---------- bilder: två lager ---------- */
+
+        .lager {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .lager.bakom  { z-index: 0; }     /* foton, bakom texten */
+        .lager.ovanpa { z-index: 1000; }  /* trösklade, ovanpå allt */
+
+        .bild {
+            position: absolute;
+            height: auto;
+        }
+
+        .ruta {
+            position: absolute;
+            width: 50%;
+            height: 50vh;
+            object-fit: cover;
+        }
+
+        /* ---------- ram med låttext ---------- */
+
+        .ram {
+            position: fixed;
+            z-index: 2;              /* över texten, under trösklade grafiken */
+            overflow: hidden;
+            white-space: nowrap;
+            font-size: 1.6vw;
+            line-height: 1;
+            padding: 0.4em;
+            pointer-events: none;
+        }
+
+        .ram.topp    { top: 0; left: 0; right: 0; }
+        .ram.botten  { bottom: 0; left: 0; right: 0; }
+        .ram.hoger   { top: 0; bottom: 0; right: 0; writing-mode: vertical-rl; }
+        .ram.vanster { top: 0; bottom: 0; left: 0; writing-mode: vertical-rl; transform: rotate(180deg); }
+    </style>
+</head>
+<body>
+    <main>
+        <h1 class="futura" data-lat="bobhund">Bob Hund<br><br>Kan kalla mig för idiot</h1>
+        <h1 class="helvetica" data-lat="bladee">Bladee<br><br>Oh Well</h1>
+        <h1 class="times" data-lat="russell">Arthur Russell<br><br>Time Away</h1>
+    </main>
+
+    <!-- ram runt skärmen med texten till låten som syns -->
+    <div class="ram topp"></div>
+    <div class="ram hoger"></div>
+    <div class="ram botten"></div>
+    <div class="ram vanster"></div>
+
+    <script>
+        (() => {
+            // klistra in låttexten mellan backticks; tomt = låtens titel används
+            const TEXTER = {
+                bobhund: `
+Kan kalla mig för idiot
+Det har jag ingenting emot
+Jag är en idiot
+Mer än så kan ingen...
+`,
+                bladee:  ``,
+                russell: ``
+            };
+
+            const ramar = document.querySelectorAll('.ram');
+            const fyll = h1 => {
+                const egen = TEXTER[h1.dataset.lat].trim();
+                const text = (egen || h1.innerText).replace(/\s*\n+\s*/g, ' / ') + ' / ';
+                const lang = text.repeat(Math.ceil(4000 / text.length));
+                ramar.forEach(r => {
+                    r.textContent = lang;
+                    r.className = 'ram ' + r.classList[1] + ' ' + h1.classList[0];
+                });
+            };
+
+            const obs = new IntersectionObserver(poster => {
+                poster.forEach(p => { if (p.isIntersecting) fyll(p.target); });
+            }, { threshold: 0.5 });
+
+            document.querySelectorAll('h1[data-lat]').forEach(h1 => obs.observe(h1));
+            fyll(document.querySelector('h1[data-lat]'));
+        })();
+    </script>
+
+    <!-- två bildlager: foton bakom texten, trösklade bilder ovanpå allt -->
+    <div class="lager bakom"></div>
+    <div class="lager ovanpa"></div>
+
+    <script>
+        (() => {
+            const LAGER = {
+                bakom: [
+                    'konkurs-1.png', 'konkurs-2.jpg', 'konkurs-3.avif',
+                    'konkurs-4.avif', 'konkurs-5.avif'
+                ],
+                ovanpa: [
+                    'motorcykel.png', 'fagel.png', 'figur.png', 'bla.png', 'ryttare.png',
+                    'forare.png', 'forare-bakgrund.png'
+                ]
+            };
+
+            const rand = (min, max) => min + Math.random() * (max - min);
+
+            const place = () => {
+                const w = document.documentElement.clientWidth;
+                const h = Math.max(document.body.scrollHeight, window.innerHeight);
+
+                // konkursbilderna: schackmönster, 2 kolumner × en rad per halv skärm
+                const bakom = document.querySelector('.lager.bakom');
+                bakom.innerHTML = '';
+                const rader = Math.ceil(h / (window.innerHeight / 2));
+                const ordning = [...LAGER.bakom].sort(() => Math.random() - 0.5);
+                let n = 0;
+                for (let rad = 0; rad < rader; rad++) {
+                    for (let kol = 0; kol < 2; kol++) {
+                        if ((rad + kol) % 2) continue;   // varannan ruta tom
+                        const img = new Image();
+                        img.src = 'bilder/bakom/' + ordning[n++ % ordning.length];
+                        img.alt = '';
+                        img.className = 'ruta';
+                        img.style.left = kol * 50 + '%';
+                        img.style.top = rad * 50 + 'vh';
+                        bakom.appendChild(img);
+                    }
+                }
+
+                // trösklade grafiken: skapas en gång, flyttas sedan varje sekund
+                const ovanpa = document.querySelector('.lager.ovanpa');
+                ovanpa.innerHTML = '';
+                LAGER.ovanpa.forEach(src => {
+                    const img = new Image();
+                    img.src = 'bilder/ovanpa/' + src;
+                    img.alt = '';
+                    img.className = 'bild';
+                    ovanpa.appendChild(img);
+                });
+                flytta();
+            };
+
+            // ny slumpmässig plats och storlek för varje trösklad bild
+            const flytta = () => {
+                const w = document.documentElement.clientWidth;
+                const h = Math.max(document.body.scrollHeight, window.innerHeight);
+
+                document.querySelectorAll('.lager.ovanpa .bild').forEach(img => {
+                    const width = rand(0.55, 1.1) * w;
+                    img.style.width = width + 'px';
+                    img.style.left = rand(-0.05 * width, w - width * 0.95) + 'px';
+                    img.style.top = rand(0, h - width * 0.6) + 'px';
+                    img.style.zIndex = Math.floor(rand(0, 100));
+                });
+            };
+
+            // vänta på typsnitten så att sidhöjden stämmer
+            (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => {
+                place();
+                setInterval(flytta, 1000);
+            });
+        })();
+    </script>
+</body>
+</html>
